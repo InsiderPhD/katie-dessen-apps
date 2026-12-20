@@ -4,7 +4,7 @@ Home screens for e-readers running
 [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader), as apps
 for [dessen](https://github.com/Free-Ink/dessen), its app runtime. They are
 ported from the home themes of
-[KatiePoint](https://github.com/InsiderPhD/crosspoint-reader), a CrossPoint
+[KatiePoint](https://github.com/InsiderPhD/katiepoint-crosspoint-fork), a CrossPoint
 fork, so that any CrossPoint reader can have them.
 
 | [Bookshelf](bookshelf) | [Licorice](licorice) |
