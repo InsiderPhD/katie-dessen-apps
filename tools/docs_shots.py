@@ -15,7 +15,7 @@ BOOKS = [("The Lantern Coast", "Mara Ellery", 62), ("Salt and Cedar", "Jonah Pry
 
 shutil.rmtree(WORK, ignore_errors=True)
 shutil.copytree(ROOT + "/fixtures/shelf", WORK + "/card")
-for part in ("common", "bookshelf", "licorice"):
+for part in ("common", "bookshelf", "licorice", "readingnow", "groups", "bfsync"):
     shutil.copytree(f"{ROOT}/{part}", f"{WORK}/src/{part}")
 for name in ("common/launcher.h", "bookshelf/bookshelf.c", "licorice/licorice.c"):
     text = open(f"{WORK}/src/{name}").read()
