@@ -1,10 +1,10 @@
-# Katie's dessen apps for CrossPoint: home screens and
+# Katie's dessen apps for CrossPoint: home screens, reading lists and
 # BookFusion, ported from KatiePoint.
 #
 #   make                 build every app into build/<app>.bin
 #   make sd              stage build/sd/plugins/<app>/ (copy into /plugins/ on the card)
 #   make shots           desktop screenshots into build/shots/
-#   make test            BookFusion against a made-up card
+#   make test            Saved and BookFusion against made-up cards
 #
 # Needs a dessen checkout (DESSEN) for the SDK and the desktop runner, and an
 # RV32 GCC (PlatformIO's toolchain-riscv32-esp works).
@@ -14,7 +14,7 @@ MARCH ?= rv32im
 APPFLAGS = -march=$(MARCH) -mabi=ilp32 -Os -ffreestanding -nostdlib -mno-relax \
            -fno-tree-loop-distribute-patterns -Wall -Wextra -Icommon -I$(DESSEN)/sdk -T $(DESSEN)/sdk/app.ld \
            -Wl,--no-warn-rwx-segments
-APPS = bookshelf licorice readingnow groups bfsync
+APPS = bookshelf licorice readingnow groups saved tbr bfsync
 RUNNER = $(DESSEN)/build/dessen
 
 # What these leave free is Wi-Fi's: they ask for their own size and some stack.
@@ -28,6 +28,8 @@ all: $(APPS:%=build/%.bin) build/sync.bin
 
 BUILD = $(RISCV)gcc $(APPFLAGS) $(DESSEN)/sdk/crt0.S $(DESSEN)/sdk/rt.c
 HEADERS = $(wildcard */*.h) $(DESSEN)/sdk/crt0.S $(DESSEN)/sdk/rt.c
+# Saved fills its 64 KB: this fails the build when less than 4 KB is left for its stack.
+build/saved.bin: APPFLAGS += -Wl,--defsym=APP_STACK=4096
 build/%.bin: %/*.c $(HEADERS)
 	@mkdir -p build
 	$(BUILD) $*/$*.c -lgcc -o build/$*.elf
@@ -53,6 +55,8 @@ SHOT = DESSEN_FS_ROOT=$(CURDIR)/fixtures/shelf DESSEN_HINTS=1
 # Licorice draws the date, so its clock is stopped at noon on 19 December 2026.
 LICORICE = $(SHOT) DESSEN_NOW=1797681600 TZ=UTC
 FULL = DESSEN_FS_ROOT=$(CURDIR)/fixtures/full DESSEN_HINTS=1
+# A card with books of every kind and saved things on it, by
+# tools/make_library.py and tools/make_saved.py.
 LIBRARY = DESSEN_FS_ROOT=$(CURDIR)/fixtures/library DESSEN_HINTS=1 DESSEN_SCREEN=480x800
 shots: all
 	@mkdir -p build/shots
@@ -67,6 +71,16 @@ shots: all
 	echo ">" | $(LICORICE) DESSEN_SCREEN=528x792 DESSEN_SNAPSHOT=build/shots/licorice-x3.png $(RUNNER) build/licorice.bin >/dev/null
 	echo "<" | $(LICORICE) DESSEN_PSRAM=1 DESSEN_COVERS=1 DESSEN_SCREEN=800x480 DESSEN_SNAPSHOT=build/shots/licorice-landscape.png $(RUNNER) build/licorice.bin >/dev/null
 	echo "" | DESSEN_FS_ROOT=$(CURDIR)/fixtures/empty DESSEN_SCREEN=480x800 DESSEN_SNAPSHOT=build/shots/licorice-empty.png $(RUNNER) build/licorice.bin >/dev/null
+	echo "" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/saved-highlights.png $(RUNNER) build/saved.bin >/dev/null
+	echo "nccnn" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/saved-text.png $(RUNNER) build/saved.bin >/dev/null
+	echo "pcnc" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/saved-bookmarks.png $(RUNNER) build/saved.bin >/dev/null
+	echo "pcc" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/saved-words.png $(RUNNER) build/saved.bin >/dev/null
+	echo "t100,190;t100,300;" | $(LIBRARY) DESSEN_BOARD=touch DESSEN_SNAPSHOT=build/shots/saved-touch.png $(RUNNER) build/saved.bin >/dev/null
+	echo "" | DESSEN_FS_ROOT=$(CURDIR)/fixtures/empty DESSEN_SCREEN=480x800 DESSEN_SNAPSHOT=build/shots/saved-empty.png $(RUNNER) build/saved.bin >/dev/null
+	echo "" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/tbr.png $(RUNNER) build/tbr.bin >/dev/null
+	echo "c" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/tbr-book.png $(RUNNER) build/tbr.bin >/dev/null
+	echo "pc" | $(LIBRARY) DESSEN_SNAPSHOT=build/shots/tbr-add.png $(RUNNER) build/tbr.bin >/dev/null
+	echo "" | DESSEN_FS_ROOT=$(CURDIR)/fixtures/empty DESSEN_SCREEN=480x800 DESSEN_SNAPSHOT=build/shots/tbr-empty.png $(RUNNER) build/tbr.bin >/dev/null
 	echo "" | $(FULL) DESSEN_PSRAM=1 DESSEN_COVERS=1 DESSEN_SCREEN=480x800 DESSEN_SNAPSHOT=build/shots/readingnow-portrait.png $(RUNNER) build/readingnow.bin >/dev/null
 	echo "<n" | $(FULL) DESSEN_SCREEN=480x800 DESSEN_SNAPSHOT=build/shots/readingnow-nopsram.png $(RUNNER) build/readingnow.bin >/dev/null
 	echo "p" | $(FULL) DESSEN_SCREEN=528x792 DESSEN_SNAPSHOT=build/shots/readingnow-x3.png $(RUNNER) build/readingnow.bin >/dev/null
@@ -82,7 +96,7 @@ shots: all
 clean:
 	rm -rf build
 
-# BookFusion against a made-up card and server, with
+# Saved with long lists, and BookFusion against a made-up card and server, with
 # every request logged.
 build/test-%.bin: bfsync/%.c tests/log_requests.h $(HEADERS)
 	@mkdir -p build
@@ -91,5 +105,6 @@ build/test-%.bin: bfsync/%.c tests/log_requests.h $(HEADERS)
 build/test-bfsync.bin: STACK = 6144
 build/test-sync.bin: STACK = 3584
 test: all build/test-bfsync.bin build/test-sync.bin
+	python3 tests/test_saved.py $(RUNNER) build/saved.bin build/test-card
 	python3 tests/test_bfsync.py $(RUNNER)-rvc build/test-bfsync.bin build/test-sync.bin build/test build/shots/bfsync
 .PHONY: all sd shots clean test
